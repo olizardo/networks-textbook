@@ -116,7 +116,11 @@ jobs:
             echo "No valid deploy marker found; rendering all decks."
             CHANGED=$(git ls-files 'slides/*.qmd')
           else
-            CHANGED=$(git diff --name-only "$BASE" "${{ github.sha }}" -- 'slides/*.qmd')
+            # --diff-filter=d excludes Deleted files: a retired deck (moved to
+            # scraps/) is dropped from the deployed site by keep_files=off for
+            # that path, but `quarto render` on a non-existent path aborts the
+            # whole run, silently blocking every later deploy.
+            CHANGED=$(git diff --name-only --diff-filter=d "$BASE" "${{ github.sha }}" -- 'slides/*.qmd')
           fi
           echo "Changed/rendered slide decks:"
           echo "$CHANGED"
@@ -134,6 +138,10 @@ jobs:
           else
             echo "$FILES" | while IFS= read -r f; do
               [ -n "$f" ] || continue
+              if [ ! -f "$f" ]; then
+                echo "Skipping missing slide deck: $f"
+                continue
+              fi
               echo "Rendering changed slide deck: $f"
               quarto render "$f"
             done
