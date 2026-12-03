@@ -48,8 +48,7 @@ Slide decks in `slides/` are standalone Reveal.js decks (not ordered by `_quarto
 | `slides/affiliation-networks.qmd` | Affiliation Networks |
 | `slides/centrality.qmd` | Centrality in Networks |
 | `slides/subgroups.qmd` | Graph Theory: Sub-Groups & Cliques |
-| `slides/positional-equivalence.qmd` | Graph Theory: Equivalence & Similarity |
-| `slides/blockmodeling.qmd` | Graph Theory: Blockmodeling |
+| `slides/positional-equivalence.qmd` | Graph Theory: Equivalence & Similarity (includes the blockmodeling/CONCOR material as an "Optional Extra" section; the standalone `blockmodeling.qmd` deck was retired to `scraps/` on 2026-12-03) |
 | `slides/dunbar-theory.qmd` | Dunbar's Theory of Social Circles |
 | `slides/strength-weak-ties.qmd` | The Strength of Weak Ties |
 | `slides/structural-holes.qmd` | Burt's Theory of Structural Holes |

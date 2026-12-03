@@ -2184,28 +2184,37 @@ plot_g12(hl = c("A", "J"), node_size = 11, lab = 6)
 #| fig-align: "center"
 #| fig-width: 4.6
 #| fig-height: 4.6
-# 14-node cohesion ladder: K4 {1-4} - 5 - K4 {6-9} - 10 - cycle {11-14}
+# 14-node cohesion ladder, three nested levels:
+#   K4 {1,2,3,4} -- bridge 5 -- cycle {6,7,8,9} -- bridge 10 -- K4 {11,12,13,14}
+# Whole graph is 1-connected. Removing the articulators {5,10} leaves three
+# components with connectivity 3, 2, and 3, so the ladder peels 1 -> 2 -> 3.
 gcoh_edges <- rbind(
     data.frame(from = 1, to = c(2, 3, 4)), data.frame(from = 2, to = c(3, 4)),
     data.frame(from = 3, to = c(4)), data.frame(from = 4, to = 5),
     data.frame(from = 5, to = 6),
-    data.frame(from = 6, to = c(7, 8, 9)), data.frame(from = 7, to = c(8, 9)),
+    data.frame(from = 6, to = c(7, 9)), data.frame(from = 7, to = 8),
     data.frame(from = 8, to = 9), data.frame(from = 9, to = 10),
     data.frame(from = 10, to = 11),
-    data.frame(from = 11, to = c(12, 14)), data.frame(from = 12, to = 13),
+    data.frame(from = 11, to = c(12, 13, 14)), data.frame(from = 12, to = c(13, 14)),
     data.frame(from = 13, to = 14))
 gcoh_edges <- do.call(rbind, lapply(seq_len(nrow(gcoh_edges)), function(i)
     data.frame(from = gcoh_edges$from[i], to = gcoh_edges$to[[i]])))
 gcoh <- simplify(graph_from_data_frame(gcoh_edges, directed = FALSE))
 V(gcoh)$name <- as.character(1:14)
+stopifnot(vertex_connectivity(gcoh) == 1,
+          components(delete_vertices(gcoh, c("5", "10")))$no == 3,
+          vertex_connectivity(induced_subgraph(gcoh, as.character(1:4))) == 3,
+          vertex_connectivity(induced_subgraph(gcoh, as.character(6:9))) == 2,
+          vertex_connectivity(induced_subgraph(gcoh, as.character(11:14))) == 3)
 lcoh <- data.frame(
     name = as.character(1:14),
-    x = c(-3.0, -3.8, -3.0, -2.2, -1.2,              # K4 {1-4}, bridge 5
-          0, 1.0, 1.0, 0,                             # K4 {6-9} diamond
-          2.2, 3.3, 4.2, 4.2, 3.3),                   # bridge 10, cycle {11-14}
-    y = c(0.9, 0, -0.9, 0, 0,
-          0.9, 0.45, -0.45, -0.9,
-          0, 0.8, 0.3, -0.5, -1.0))
+    # nodes 1-4 (K4), 5 (bridge), 6-9 (cycle), 10 (bridge), 11-14 (K4)
+    x = c(-3.0, -3.8, -3.0, -2.2, -1.2,
+          0,  1.0,  1.0,  0,  1.0,
+          2.2,  3.0,  3.8,  3.0),
+    y = c( 0.9,  0,   -0.9,  0,  0,
+           0.9,  0.45, -0.45, -0.9,  0,
+           0.9,  0,   -0.9,  0.0))
 plot_coh <- function(keep = 1:14, drop = character(), hl = character()) {
     keep <- setdiff(as.character(keep), as.character(drop))
     sg <- induced_subgraph(gcoh, keep)
@@ -2235,7 +2244,7 @@ plot_coh()
 ::: {.column width="50%"}
 ::: {.incremental}
 - **$K = 0$:** already disconnected!
-- **$K = 1$:** remove the articulation nodes ($5$ and $10$) and the graph falls apart
+- **$K = 1$:** the graph is held together only by the articulation nodes ($5$ and $10$). Remove them and it falls into three pieces
 :::
 :::
 
@@ -2258,7 +2267,7 @@ plot_coh(drop = c(5, 10), hl = c(5, 10))
 :::: {.columns}
 
 ::: {.column width="50%"}
-- **$K = 2$:** removing any two nodes of the four-cycle ($\{11, 12, 13, 14\}$) disconnects it
+- **$K = 2$:** removing the articulator nodes ($5$ and $10$) splits the graph into three pieces: a 4-clique, this four-cycle, and another 4-clique. The cycle is only 2-connected — remove two of its nodes and it falls apart
 :::
 
 ::: {.column width="50%"}
@@ -2267,7 +2276,7 @@ plot_coh(drop = c(5, 10), hl = c(5, 10))
 #| fig-align: "center"
 #| fig-width: 4.6
 #| fig-height: 4.6
-plot_coh(drop = c(5, 10, 11, 12), hl = c(11, 12))
+plot_coh(drop = c(5, 10, 7, 9), hl = c(7, 9))
 ```
 :::
 
@@ -2280,7 +2289,7 @@ plot_coh(drop = c(5, 10, 11, 12), hl = c(11, 12))
 :::: {.columns}
 
 ::: {.column width="50%"}
-- **$K = 3$:** only the two complete subgraphs remain, the most cohesive structures in the graph
+- **$K = 3$:** the cycle is gone, leaving the two 4-cliques — the most cohesive structures in the graph (each is 3-connected)
 :::
 
 ::: {.column width="50%"}
@@ -2289,7 +2298,7 @@ plot_coh(drop = c(5, 10, 11, 12), hl = c(11, 12))
 #| fig-align: "center"
 #| fig-width: 4.6
 #| fig-height: 4.6
-plot_coh(drop = c(5, 10, 11, 12, 13, 14))
+plot_coh(drop = c(5, 10, 6, 7, 8, 9))
 ```
 :::
 
@@ -2718,39 +2727,47 @@ fviz_dend(d_dend, k = 4, k_colors = "uchicago", show_labels = TRUE, cex = 1.2,
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-# Onion graph: core triangle {A,C,E}; shell3 {B,D,F,G,H,I};
-# shell2 cycle {J,K,L,M,N,O}; shell1 pendants {P..U}
+# Onion graph, three nested k-cores:
+#   core (k = 3): K4 {A,B,C,D}
+#   shell (k = 2): {E,F,G,H,I,J,K,L} -- each with exactly 2 ties into the core
+#   shell (k = 1): {M..U}            -- nine pendants, one per shell node
+# Verified with coreness(): A-D = 3, E-L = 2, M-U = 1; peel order M-U, E-L, A-D.
 gcore_edges <- rbind(
-    data.frame(from = "A", to = c("C", "E", "B", "F", "G", "I")),
-    data.frame(from = "C", to = c("E", "D", "G", "H")),
-    data.frame(from = "E", to = c("F", "H", "I")),
-    data.frame(from = "B", to = c("D", "J")),
-    data.frame(from = "D", to = c("F", "K")),
-    data.frame(from = "F", to = c("G", "L")),
-    data.frame(from = "G", to = c("H", "M")),
-    data.frame(from = "H", to = c("I", "N")),
-    data.frame(from = "I", to = c("O")),
-    data.frame(from = "J", to = c("K", "P")),
-    data.frame(from = "K", to = c("L", "Q")),
-    data.frame(from = "L", to = c("M", "R")),
-    data.frame(from = "M", to = c("N", "S")),
-    data.frame(from = "N", to = c("O", "T")),
-    data.frame(from = "O", to = c("J", "U")))
+    # core K4 {A,B,C,D}
+    data.frame(from = "A", to = c("B", "C", "D")),
+    data.frame(from = "B", to = c("C", "D")),
+    data.frame(from = "C", to = c("D")),
+    # k=2 shell: exactly two ties each into the core
+    data.frame(from = "E", to = c("A", "B")),
+    data.frame(from = "F", to = c("A", "C")),
+    data.frame(from = "G", to = c("A", "D")),
+    data.frame(from = "H", to = c("B", "C")),
+    data.frame(from = "I", to = c("B", "D")),
+    data.frame(from = "J", to = c("C", "D")),
+    data.frame(from = "K", to = c("A", "B")),
+    data.frame(from = "L", to = c("A", "C")),
+    # k=1 shell: pendants
+    data.frame(from = "M", to = "E"), data.frame(from = "N", to = "F"),
+    data.frame(from = "O", to = "G"), data.frame(from = "P", to = "H"),
+    data.frame(from = "Q", to = "I"), data.frame(from = "R", to = "J"),
+    data.frame(from = "S", to = "K"), data.frame(from = "T", to = "L"),
+    data.frame(from = "U", to = "E"))
 gcore_edges <- do.call(rbind, lapply(seq_len(nrow(gcore_edges)), function(i)
     data.frame(from = gcore_edges$from[i], to = gcore_edges$to[[i]])))
 gcore <- simplify(graph_from_data_frame(gcore_edges, directed = FALSE))
-V(gcore)$name <- LETTERS[1:21]
+stopifnot(is_complete(induced_subgraph(gcore, c("A", "B", "C", "D"))),
+          all(coreness(gcore)[c("A", "B", "C", "D")] == 3),
+          all(coreness(gcore)[c("E", "F", "G", "H", "I", "J", "K", "L")] == 2),
+          all(coreness(gcore)[c("M", "N", "O", "P", "Q", "R", "S", "T", "U")] == 1))
 ring_ang <- function(a) a * pi / 180
 lco <- data.frame(
     name = LETTERS[1:21],
-    x = c(0.9 * cos(ring_ang(c(90, 210, 330))),    # core A, C, E
-          2.2 * cos(ring_ang(c(90, 150, 210, 270, 330, 30))),   # B D F G H I
-          3.6 * cos(ring_ang(c(90, 150, 210, 270, 330, 30))),   # J K L M N O
-          5.0 * cos(ring_ang(c(90, 150, 210, 270, 330, 30)))),  # P Q R S T U
-    y = c(0.9 * sin(ring_ang(c(90, 210, 330))),
-          2.2 * sin(ring_ang(c(90, 150, 210, 270, 330, 30))),
-          3.6 * sin(ring_ang(c(90, 150, 210, 270, 330, 30))),
-          5.0 * sin(ring_ang(c(90, 150, 210, 270, 330, 30)))))
+    x = c(1.0 * cos(ring_ang(c(45, 135, 225, 315))),        # core A B C D
+          2.5 * cos(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315))),  # shell E..L
+          4.2 * cos(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315, 0)))), # pendants M..U
+    y = c(1.0 * sin(ring_ang(c(45, 135, 225, 315))),
+          2.5 * sin(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315))),
+          4.2 * sin(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315, 0)))))
 plot_core <- function(keep = LETTERS[1:21], hl = character()) {
     sg <- induced_subgraph(gcore, keep)
     sl <- lco[match(V(sg)$name, lco$name), ]
@@ -2776,7 +2793,7 @@ plot_core()
 :::: {.columns}
 
 ::: {.column width="45%"}
-- Remove the least well-connected nodes first: the six pendant nodes ($P$ to $U$)
+- Remove the least well-connected nodes first: the nine pendant nodes ($M$ to $U$)
 :::
 
 ::: {.column width="55%"}
@@ -2785,7 +2802,7 @@ plot_core()
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = LETTERS[1:15], hl = LETTERS[16:21])
+plot_core(keep = LETTERS[1:12], hl = LETTERS[13:21])
 ```
 :::
 
@@ -2798,7 +2815,7 @@ plot_core(keep = LETTERS[1:15], hl = LETTERS[16:21])
 :::: {.columns}
 
 ::: {.column width="45%"}
-- Continue peeling: the six cycle nodes ($J$ to $O$) now have the lowest degree
+- Continue peeling: the eight shell nodes ($E$ to $L$) now have the lowest degree
 :::
 
 ::: {.column width="55%"}
@@ -2807,7 +2824,7 @@ plot_core(keep = LETTERS[1:15], hl = LETTERS[16:21])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = LETTERS[1:9], hl = LETTERS[10:15])
+plot_core(keep = LETTERS[1:4], hl = LETTERS[5:12])
 ```
 :::
 
@@ -2820,7 +2837,7 @@ plot_core(keep = LETTERS[1:9], hl = LETTERS[10:15])
 :::: {.columns}
 
 ::: {.column width="45%"}
-- The next shell ($B$, $D$, $F$, $G$, $H$, $I$) comes off
+- The final shell ($E$ to $L$) is peeled away, leaving a **complete subgraph** — the core
 :::
 
 ::: {.column width="55%"}
@@ -2829,7 +2846,7 @@ plot_core(keep = LETTERS[1:9], hl = LETTERS[10:15])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = c("A", "C", "E"), hl = LETTERS[2:9])
+plot_core(keep = c("A", "B", "C", "D"), hl = LETTERS[5:12])
 ```
 :::
 
@@ -2843,8 +2860,8 @@ plot_core(keep = c("A", "C", "E"), hl = LETTERS[2:9])
 
 ::: {.column width="45%"}
 ::: {.incremental}
-- Nodes $A$, $C$, and $E$ are the **core** of this network
-- Everything else was periphery, peeled away shell by shell
+- Nodes $A$, $B$, $C$, and $D$ form the **core** of this network — a complete subgraph ($k = 3$)
+- Everything else was periphery, peeled away shell by shell ($k = 2$, then $k = 1$)
 :::
 :::
 
@@ -2854,7 +2871,7 @@ plot_core(keep = c("A", "C", "E"), hl = LETTERS[2:9])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-sg <- induced_subgraph(gcore, c("A", "C", "E"))
+sg <- induced_subgraph(gcore, c("A", "B", "C", "D"))
 sl <- lco[match(V(sg)$name, lco$name), ]
 ggraph(sg, layout = "manual", x = sl$x, y = sl$y) +
     geom_edge_link(color = "steelblue", width = 1.6) +
@@ -2930,4 +2947,18 @@ ggraph(sg, layout = "manual", x = sl$x, y = sl$y) +
 - **uv-cutset**: Number of nodes whose removal would disconnect a pair of nodes ($uv$)
 - **Menger's theorem**: If a graph has $k$-connectivity $= n$, every pair of non-adjacent nodes is connected by at least $n$ node-independent paths
 - **Cohesive blocking**: A way to find densely connected subgroups in a graph by removing nodes in the node cutset (Moody & White 2003)
+:::
+
+---
+
+## Summary of key terms (IV)
+
+::: {.incremental}
+- **Clique affiliation matrix ($C$)**: A person $\times$ clique incidence matrix; a 1 marks membership
+- **Clique overlap matrix ($O$)**: $O = C^T C$; diagonal = clique sizes, off-diagonal = members shared by two cliques
+- **Clique membership**: The number of cliques a node belongs to; a centrality measure on the nodes
+- **Lambda sets**: Cohesive subsets found by recursively splitting a graph at its minimum **edge** cutset (Borgatti, Everett, & Shirey 1990)
+- **$k$-core**: The maximal subgraph in which every node has degree at least $k$ (found by peeling low-degree nodes)
+- **Coreness**: The largest $k$ for which a node belongs to the $k$-core
+- **Core-periphery structure**: A dense **core** embedded in a sparsely connected **periphery**
 :::
