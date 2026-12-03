@@ -2116,13 +2116,17 @@ plot_g12(g = g12x, hl = c("A", "G"), node_size = 11, lab = 6)
 #| fig-align: "center"
 #| fig-width: 5.9
 #| fig-height: 4.3
+# U and V are non-adjacent, joined by three node-independent paths:
+#   U - a - V,  U - c - d - V,  U - e - f - V
 gk3p <- graph_from_data_frame(data.frame(
-    from = c("U","a","U","c","U","e","b","d","f"),
-    to   = c("a","V","c","d","e","f","V","V","V")), directed = FALSE)
-lk3p <- matrix(c(-1.8, -0.6, -1.8, -0.6, -1.8, -0.6, 0.6, 0.6, 0.6, 1.8, 1.8, 1.8,
-                 1, 1, 0, 0, -1, -1, 0, 0, 0), 9, 2)
-rownames(lk3p) <- c("U","a","c","e","b","d","f","V","x")
-small_plot(gk3p, lay = lk3p[V(gk3p)$name, ])
+    from = c("U", "U", "U", "a", "c", "d", "e", "f"),
+    to   = c("a", "c", "e", "V", "d", "V", "f", "V")), directed = FALSE)
+lk3p <- data.frame(
+    name = c("U", "a", "c", "e", "d", "f", "V"),
+    x    = c(-2.0, -1.1, -1.4, -2.4, -0.6, -1.1,  0.2),
+    y    = c( 0.0,  0.0,  0.9, -0.9,  0.4, -0.4,  0.0))
+lk3p <- lk3p[lk3p$name %in% V(gk3p)$name, ]
+small_plot(gk3p, lay = lk3p[match(V(gk3p)$name, lk3p$name), c("x", "y")])
 ```
 :::
 
@@ -2175,7 +2179,8 @@ plot_g12(hl = c("A", "J"), node_size = 11, lab = 6)
 :::: {.columns}
 
 ::: {.column width="50%"}
-- **$K = 0$:** this graph is already disconnected!
+- This graph is **1-connected**: two articulator nodes hold it together
+- Can you tell which ones we would need to remove to break it apart?
 :::
 
 ::: {.column width="50%"}
@@ -2208,13 +2213,14 @@ stopifnot(vertex_connectivity(gcoh) == 1,
           vertex_connectivity(induced_subgraph(gcoh, as.character(11:14))) == 3)
 lcoh <- data.frame(
     name = as.character(1:14),
-    # nodes 1-4 (K4), 5 (bridge), 6-9 (cycle), 10 (bridge), 11-14 (K4)
+    # nodes 1-4 (K4) in a diamond, 5 (bridge), 6-9 (cycle), 10 (bridge),
+    # 11-14 (K4) in a matching diamond offset to the right
     x = c(-3.0, -3.8, -3.0, -2.2, -1.2,
           0,  1.0,  1.0,  0,  1.0,
-          2.2,  3.0,  3.8,  3.0),
-    y = c( 0.9,  0,   -0.9,  0,  0,
+          2.0,  1.2,  2.0,  2.8),
+    y = c( 0.9,    0, -0.9,    0,    0,
            0.9,  0.45, -0.45, -0.9,  0,
-           0.9,  0,   -0.9,  0.0))
+           0.9,    0, -0.9,    0))
 plot_coh <- function(keep = 1:14, drop = character(), hl = character()) {
     keep <- setdiff(as.character(keep), as.character(drop))
     sg <- induced_subgraph(gcoh, keep)
@@ -2226,10 +2232,10 @@ plot_coh <- function(keep = 1:14, drop = character(), hl = character()) {
         geom_node_point(aes(color = ncol), size = 12) +
         geom_node_text(aes(label = name), size = 6.5, fontface = "bold",
                        color = "white") +
-        scale_color_identity() + coord_cartesian(clip = "off") +
-        theme_graph() + theme(legend.position = "none")
+    scale_color_identity() + coord_cartesian(clip = "off") +
+    theme_graph() + theme(legend.position = "none")
 }
-plot_coh()
+plot_coh(hl = c(5, 10))
 ```
 :::
 
@@ -2243,8 +2249,8 @@ plot_coh()
 
 ::: {.column width="50%"}
 ::: {.incremental}
-- **$K = 0$:** already disconnected!
-- **$K = 1$:** the graph is held together only by the articulation nodes ($5$ and $10$). Remove them and it falls into three pieces
+- **$K = 1$:** the graph is held together only by the articulation nodes ($5$ and $10$)
+- Remove them and it falls into **three pieces**: a 4-clique, a four-cycle, and another 4-clique
 :::
 :::
 
@@ -2254,7 +2260,7 @@ plot_coh()
 #| fig-align: "center"
 #| fig-width: 4.6
 #| fig-height: 4.6
-plot_coh(drop = c(5, 10), hl = c(5, 10))
+plot_coh(drop = c(5, 10))
 ```
 :::
 
@@ -2267,7 +2273,8 @@ plot_coh(drop = c(5, 10), hl = c(5, 10))
 :::: {.columns}
 
 ::: {.column width="50%"}
-- **$K = 2$:** removing the articulator nodes ($5$ and $10$) splits the graph into three pieces: a 4-clique, this four-cycle, and another 4-clique. The cycle is only 2-connected — remove two of its nodes and it falls apart
+- **$K = 2$:** the 4-cliques are more cohesive than the cycle, which is only 2-connected
+- Remove two of the cycle's nodes and it falls apart, leaving the two 4-cliques
 :::
 
 ::: {.column width="50%"}
@@ -2276,7 +2283,7 @@ plot_coh(drop = c(5, 10), hl = c(5, 10))
 #| fig-align: "center"
 #| fig-width: 4.6
 #| fig-height: 4.6
-plot_coh(drop = c(5, 10, 7, 9), hl = c(7, 9))
+plot_coh(drop = c(5, 10), hl = c(7, 9))
 ```
 :::
 
@@ -2406,7 +2413,7 @@ plot_cb(hl = "6")
 #| fig-align: "center"
 #| fig-width: 5.4
 #| fig-height: 5.4
-plot_cb(drop = "6")
+plot_cb(hl = "6")
 ```
 :::
 
@@ -2431,7 +2438,7 @@ plot_cb(drop = "6")
 #| fig-align: "center"
 #| fig-width: 5.4
 #| fig-height: 5.4
-plot_cb(drop = c("6", "12"), hl = "12")
+plot_cb(drop = "6", hl = "12")
 ```
 :::
 
@@ -2446,7 +2453,7 @@ plot_cb(drop = c("6", "12"), hl = "12")
 ::: {.column width="45%"}
 ::: {.incremental}
 - The subgroup $\{13, ..., 23\}$ is **1-connected**: remove node 18
-- The subgroup $\{7, ..., 11\}$ is a cycle ($k$-connectivity = 2): stop
+- The subgroup $\{7, ..., 11\}$ is a chorded 5-cycle ($k$-connectivity = 2): stop
 :::
 :::
 
@@ -2456,7 +2463,7 @@ plot_cb(drop = c("6", "12"), hl = "12")
 #| fig-align: "center"
 #| fig-width: 5.4
 #| fig-height: 5.4
-plot_cb(drop = c("6", "12", "18"), hl = "18")
+plot_cb(drop = c("6", "12"), hl = "18")
 ```
 :::
 
@@ -2474,7 +2481,7 @@ plot_cb(drop = c("6", "12", "18"), hl = "18")
   - $G$ ($k = 1$)
     - $\{1, ..., 5\}$ ($k = 4$, a clique)
     - $\{7, ..., 23\}$ ($k = 1$)
-      - $\{7, ..., 11\}$ ($k = 2$, a cycle)
+      - $\{7, ..., 11\}$ ($k = 2$, a chorded cycle)
       - $\{13, ..., 23\}$ ($k = 1$)
         - $\{13, ..., 17\}$ ($k = 4$, a clique)
         - $\{19, ..., 23\}$ ($k = 4$, a clique)
