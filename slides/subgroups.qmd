@@ -2699,7 +2699,28 @@ fviz_dend(d_dend, k = 4, k_colors = "uchicago", show_labels = TRUE, cex = 1.2,
 :::
 
 ::: {.column width="40%"}
-<img src="../images/body.jpg" width="320" style="display:block; margin: 0 auto;">
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 4.2
+#| fig-height: 4.2
+# Periphery node P hanging off the cohesive A-C triangle {A,B,C}
+gcp_edges <- data.frame(from = c("A", "A", "B", "P"), to = c("B", "C", "C", "A"))
+gcp <- graph_from_data_frame(gcp_edges, directed = FALSE)
+lcp <- data.frame(
+    name = c("A", "B", "C", "P"),
+    x = c(0, 1.6, 0.8, -1.5),
+    y = c(1.2, 1.1, -1.4, -1.5))
+ggraph(gcp, layout = "manual", x = lcp$x, y = lcp$y) +
+    geom_edge_link(color = "steelblue", width = 1.2) +
+    geom_node_point(aes(color = ifelse(name == "P", "#E8C39E", "firebrick")), size = 15) +
+    geom_node_text(aes(label = name), size = 7, fontface = "bold", color = "white") +
+    geom_node_text(data = function(l) dplyr::filter(l, name == "P"),
+                   aes(label = "Periphery"), size = 4.5, fontface = "bold",
+                   color = "grey30", nudge_x = 0.15, nudge_y = -0.55) +
+    scale_color_identity() + coord_cartesian(clip = "off") +
+    theme_graph() + theme(legend.position = "none")
+```
 :::
 
 ::::
@@ -2727,57 +2748,63 @@ fviz_dend(d_dend, k = 4, k_colors = "uchicago", show_labels = TRUE, cex = 1.2,
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-# Onion graph, three nested k-cores:
-#   core (k = 3): K4 {A,B,C,D}
-#   shell (k = 2): {E,F,G,H,I,J,K,L} -- each with exactly 2 ties into the core
-#   shell (k = 1): {M..U}            -- nine pendants, one per shell node
-# Verified with coreness(): A-D = 3, E-L = 2, M-U = 1; peel order M-U, E-L, A-D.
-gcore_edges <- rbind(
-    # core K4 {A,B,C,D}
-    data.frame(from = "A", to = c("B", "C", "D")),
-    data.frame(from = "B", to = c("C", "D")),
-    data.frame(from = "C", to = c("D")),
-    # k=2 shell: exactly two ties each into the core
-    data.frame(from = "E", to = c("A", "B")),
-    data.frame(from = "F", to = c("A", "C")),
-    data.frame(from = "G", to = c("A", "D")),
-    data.frame(from = "H", to = c("B", "C")),
-    data.frame(from = "I", to = c("B", "D")),
-    data.frame(from = "J", to = c("C", "D")),
-    data.frame(from = "K", to = c("A", "B")),
-    data.frame(from = "L", to = c("A", "C")),
-    # k=1 shell: pendants
-    data.frame(from = "M", to = "E"), data.frame(from = "N", to = "F"),
-    data.frame(from = "O", to = "G"), data.frame(from = "P", to = "H"),
-    data.frame(from = "Q", to = "I"), data.frame(from = "R", to = "J"),
-    data.frame(from = "S", to = "K"), data.frame(from = "T", to = "L"),
-    data.frame(from = "U", to = "E"))
-gcore_edges <- do.call(rbind, lapply(seq_len(nrow(gcore_edges)), function(i)
-    data.frame(from = gcore_edges$from[i], to = gcore_edges$to[[i]])))
-gcore <- simplify(graph_from_data_frame(gcore_edges, directed = FALSE))
-stopifnot(is_complete(induced_subgraph(gcore, c("A", "B", "C", "D"))),
-          all(coreness(gcore)[c("A", "B", "C", "D")] == 3),
-          all(coreness(gcore)[c("E", "F", "G", "H", "I", "J", "K", "L")] == 2),
-          all(coreness(gcore)[c("M", "N", "O", "P", "Q", "R", "S", "T", "U")] == 1))
-ring_ang <- function(a) a * pi / 180
-lco <- data.frame(
-    name = LETTERS[1:21],
-    x = c(1.0 * cos(ring_ang(c(45, 135, 225, 315))),        # core A B C D
-          2.5 * cos(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315))),  # shell E..L
-          4.2 * cos(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315, 0)))), # pendants M..U
-    y = c(1.0 * sin(ring_ang(c(45, 135, 225, 315))),
-          2.5 * sin(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315))),
-          4.2 * sin(ring_ang(c(0, 45, 90, 135, 180, 225, 270, 315, 0)))))
-plot_core <- function(keep = LETTERS[1:21], hl = character()) {
-    sg <- induced_subgraph(gcore, keep)
-    sl <- lco[match(V(sg)$name, lco$name), ]
-    ncol <- if (length(hl)) ifelse(V(sg)$name %in% hl, "forestgreen", "tan2") else "tan2"
-    ggraph(sg, layout = "manual", x = sl$x, y = sl$y) +
-        geom_edge_link(color = "steelblue", width = 1.0) +
-        geom_node_point(aes(color = ncol), size = 11) +
-        geom_node_text(aes(label = name), size = 5.5, fontface = "bold",
-                       color = "white") +
-        scale_color_identity() + coord_cartesian(clip = "off") +
+# Nested k-core "onion": a 5-node core (coreness 4) plus three peeling shells.
+# Each shell node ties into 'k' core nodes, so its coreness is exactly k:
+#   core {A..E} (k = 4), shell {F..K} (k = 3), shell {L..P} (k = 2), shell {Q..U} (k = 1).
+build_onion <- function(core_size, shell_sizes) {
+    core <- LETTERS[1:core_size]
+    ed <- lapply(combn(core, 2, simplify = FALSE),
+                 function(x) data.frame(from = x[1], to = x[2]))
+    next_i <- core_size + 1
+    for (s in seq_along(shell_sizes)) {
+        k <- length(shell_sizes) - s + 1
+        for (j in seq_len(shell_sizes[s])) {
+            nd <- LETTERS[next_i]; next_i <- next_i + 1
+            pick <- core[((((j - 1) * k) %% core_size) + seq_len(k) - 1) %% core_size + 1]
+            for (t in pick) ed[[length(ed) + 1]] <- data.frame(from = nd, to = t)
+        }
+    }
+    simplify(graph_from_data_frame(do.call(rbind, ed), directed = FALSE))
+}
+gcore <- build_onion(5, c(6, 5, 5))
+cness <- as.integer(coreness(gcore))
+stopifnot(identical(as.integer(table(cness)[as.character(4:1)]), c(5L, 6L, 5L, 5L)))
+# Concentric onion: one ring per coreness level, core at the center.
+make_core_layout <- function(core_size = 5) {
+    lvl <- sort(unique(cness), decreasing = TRUE)
+    radius <- setNames(c(0.55, 1.55, 2.5, 3.4), lvl)
+    core_ang <- setNames(seq(0, 2 * pi, length.out = core_size + 1)[-(core_size + 1)],
+                         V(gcore)$name[cness == max(cness)])
+    do.call(rbind, lapply(seq_along(lvl), function(i) {
+        k <- lvl[i]; nd <- V(gcore)$name[cness == k]
+        if (k < max(cness)) {
+            key <- sapply(nd, function(n) {
+                nb <- names(neighbors(gcore, n))
+                mean(core_ang[nb[nb %in% names(core_ang)]])
+            })
+            nd <- nd[order(key)]
+        }
+        a <- seq(0, 2 * pi, length.out = length(nd) + 1)[-(length(nd) + 1)]
+        data.frame(name = nd, x = cos(a) * radius[as.character(k)],
+                   y = sin(a) * radius[as.character(k)])
+    }))
+}
+lco <- make_core_layout()
+lco <- lco[match(V(gcore)$name, lco$name), ]
+core_cols <- c("4" = "firebrick", "3" = "#E67E22", "2" = "#F5B7B1", "1" = "#FADBD8")
+# keep = nodes surviving the peel; removed nodes are shown faded in place.
+plot_core <- function(keep = V(gcore)$name) {
+    sl <- lco
+    cc <- as.character(as.integer(coreness(gcore))[match(V(gcore)$name, V(gcore)$name)])
+    fill <- unname(core_cols[cc])
+    fill[!V(gcore)$name %in% keep] <- "#E5E8E8"
+    ggraph(gcore, layout = "manual", x = sl$x, y = sl$y) +
+        geom_edge_link(color = "steelblue", width = 0.7, alpha = 0.3) +
+        geom_node_point(aes(color = fill, alpha = V(gcore)$name %in% keep), size = 12) +
+        geom_node_text(aes(label = name, alpha = V(gcore)$name %in% keep),
+                       size = 5.5, fontface = "bold", color = "white") +
+        scale_color_identity() + scale_alpha_manual(values = c(`TRUE` = 1, `FALSE` = 0.35)) +
+        coord_cartesian(clip = "off") +
         theme_graph() + theme(legend.position = "none")
 }
 plot_core()
@@ -2793,7 +2820,10 @@ plot_core()
 :::: {.columns}
 
 ::: {.column width="45%"}
-- Remove the least well-connected nodes first: the nine pendant nodes ($M$ to $U$)
+::: {.incremental}
+- Remove the least well-connected nodes first: the five nodes in the outer shell ($Q$ to $U$, each with a single tie)
+- This strips away the $1$-core, leaving a smaller graph to peel again
+:::
 :::
 
 ::: {.column width="55%"}
@@ -2802,7 +2832,7 @@ plot_core()
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = LETTERS[1:12], hl = LETTERS[13:21])
+plot_core(keep = LETTERS[1:16])
 ```
 :::
 
@@ -2815,7 +2845,10 @@ plot_core(keep = LETTERS[1:12], hl = LETTERS[13:21])
 :::: {.columns}
 
 ::: {.column width="45%"}
-- Continue peeling: the eight shell nodes ($E$ to $L$) now have the lowest degree
+::: {.incremental}
+- With the pendants gone, the next shell ($L$ to $P$) now has the lowest degree
+- Peel it: these nodes have coreness $2$
+:::
 :::
 
 ::: {.column width="55%"}
@@ -2824,7 +2857,7 @@ plot_core(keep = LETTERS[1:12], hl = LETTERS[13:21])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = LETTERS[1:4], hl = LETTERS[5:12])
+plot_core(keep = LETTERS[1:11])
 ```
 :::
 
@@ -2837,7 +2870,10 @@ plot_core(keep = LETTERS[1:4], hl = LETTERS[5:12])
 :::: {.columns}
 
 ::: {.column width="45%"}
-- The final shell ($E$ to $L$) is peeled away, leaving a **complete subgraph** — the core
+::: {.incremental}
+- Peel again: the six nodes of the middle shell ($F$ to $K$) fall away
+- Each pass reveals a deeper shell of the onion
+:::
 :::
 
 ::: {.column width="55%"}
@@ -2846,7 +2882,7 @@ plot_core(keep = LETTERS[1:4], hl = LETTERS[5:12])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = c("A", "B", "C", "D"), hl = LETTERS[5:12])
+plot_core(keep = LETTERS[1:5])
 ```
 :::
 
@@ -2860,8 +2896,8 @@ plot_core(keep = c("A", "B", "C", "D"), hl = LETTERS[5:12])
 
 ::: {.column width="45%"}
 ::: {.incremental}
-- Nodes $A$, $B$, $C$, and $D$ form the **core** of this network — a complete subgraph ($k = 3$)
-- Everything else was periphery, peeled away shell by shell ($k = 2$, then $k = 1$)
+- After three peeling steps, only nodes $A$ through $E$ remain: a complete subgraph ($k = 4$)
+- That fully connected knot is the **core** of the network; everything else was periphery, peeled away shell by shell
 :::
 :::
 
@@ -2871,12 +2907,12 @@ plot_core(keep = c("A", "B", "C", "D"), hl = LETTERS[5:12])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-sg <- induced_subgraph(gcore, c("A", "B", "C", "D"))
+sg <- induced_subgraph(gcore, LETTERS[1:5])
 sl <- lco[match(V(sg)$name, lco$name), ]
 ggraph(sg, layout = "manual", x = sl$x, y = sl$y) +
-    geom_edge_link(color = "steelblue", width = 1.6) +
-    geom_node_point(size = 16, color = "firebrick") +
-    geom_node_text(aes(label = name), size = 8, fontface = "bold", color = "white") +
+    geom_edge_link(color = "steelblue", width = 1.4, alpha = 0.7) +
+    geom_node_point(color = "firebrick", size = 16) +
+    geom_node_text(aes(label = name), size = 7.5, fontface = "bold", color = "white") +
     coord_cartesian(clip = "off") + theme_graph() + theme(legend.position = "none")
 ```
 :::
@@ -2884,29 +2920,6 @@ ggraph(sg, layout = "manual", x = sl$x, y = sl$y) +
 ::::
 
 ---
-
-## Mathematical core-periphery models
-
-::: {.incremental}
-- To formally test for core-periphery structures, we fit **ideal blockmodels** to our observed adjacency matrix:
-- **Ideal core-periphery adjacency matrix**:
-  - The Core block is a 1-block (density $\approx$ 1.0).
-  - The Core-to-Periphery blocks are 1-blocks (density $\approx$ 1.0, periphery is tied to the core).
-  - The Periphery-to-Periphery block is a 0-block (density $\approx$ 0.0, peripheral nodes do not connect).
-- $$
-  \mathbf{Adj} =
-  \begin{pmatrix}
-  \mathbf{Core} & \mathbf{Core/Periph} \\
-  \mathbf{Periph/Core} & \mathbf{Periphery}
-  \end{pmatrix}
-  =
-  \begin{pmatrix}
-  \mathbf{1} & \mathbf{1} \\
-  \mathbf{1} & \mathbf{0}
-  \end{pmatrix}
-  $$
-- This mathematical structure allows us to predict network outcomes and analyze systemic robustness.
-:::
 
 # Part 10: Summary of Key Terms
 
