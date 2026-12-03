@@ -2799,18 +2799,20 @@ make_core_layout <- function(core_size = 5) {
 lco <- make_core_layout()
 lco <- lco[match(V(gcore)$name, lco$name), ]
 core_cols <- c("4" = "firebrick", "3" = "#E67E22", "2" = "#F5B7B1", "1" = "#FADBD8")
-# keep = nodes surviving the peel; removed nodes are shown faded in place.
+# keep = nodes surviving the peel; removed nodes are shown greyed in place.
 plot_core <- function(keep = V(gcore)$name) {
     sl <- lco
     cc <- as.character(as.integer(coreness(gcore))[match(V(gcore)$name, V(gcore)$name)])
     fill <- unname(core_cols[cc])
-    fill[!V(gcore)$name %in% keep] <- "#E5E8E8"
+    removed <- !V(gcore)$name %in% keep
+    fill[removed] <- "#B0B7BC"
+    lab_col <- ifelse(removed, "grey25", "white")
     ggraph(gcore, layout = "manual", x = sl$x, y = sl$y) +
         geom_edge_link(color = "steelblue", width = 0.7, alpha = 0.3) +
         geom_node_point(aes(color = fill, alpha = V(gcore)$name %in% keep), size = 12) +
         geom_node_text(aes(label = name, alpha = V(gcore)$name %in% keep),
-                       size = 5.5, fontface = "bold", color = "white") +
-        scale_color_identity() + scale_alpha_manual(values = c(`TRUE` = 1, `FALSE` = 0.35)) +
+                       size = 5.5, fontface = "bold", color = lab_col) +
+        scale_color_identity() + scale_alpha_manual(values = c(`TRUE` = 1, `FALSE` = 0.55)) +
         coord_cartesian(clip = "off") +
         theme_graph() + theme(legend.position = "none")
 }
@@ -2854,7 +2856,7 @@ plot_core(keep = LETTERS[1:16])
 ::: {.column width="45%"}
 ::: {.incremental}
 - With the pendants gone, the next shell ($L$ to $P$) now has the lowest degree
-- Peel it: these nodes have coreness $2$
+- Peel it away: these nodes have coreness $2$
 :::
 :::
 
