@@ -2799,20 +2799,24 @@ make_core_layout <- function(core_size = 5) {
 lco <- make_core_layout()
 lco <- lco[match(V(gcore)$name, lco$name), ]
 core_cols <- c("4" = "firebrick", "3" = "#E67E22", "2" = "#F5B7B1", "1" = "#FADBD8")
-# keep = nodes surviving the peel; removed nodes are shown greyed in place.
-plot_core <- function(keep = V(gcore)$name) {
+NEUTRAL <- "#D5DBDB"
+# keep   = nodes surviving the peel (shown in place)
+# reveal = deepest shell peeled so far on THIS slide. Color is revealed as
+#          shells come off: every node whose shell has already been peeled
+#          (coreness <= reveal) takes its coreness color and keeps it, in the
+#          coreness order the peel proceeds. Not-yet-reached nodes stay neutral.
+plot_core <- function(keep = V(gcore)$name, reveal = 0) {
     sl <- lco
-    cc <- as.character(as.integer(coreness(gcore))[match(V(gcore)$name, V(gcore)$name)])
-    fill <- unname(core_cols[cc])
-    removed <- !V(gcore)$name %in% keep
-    fill[removed] <- "#B0B7BC"
-    lab_col <- ifelse(removed, "grey25", "white")
+    cc <- as.integer(coreness(gcore))
+    fill <- rep(NEUTRAL, length(V(gcore)))
+    peeled <- cc <= reveal
+    fill[peeled] <- unname(core_cols[as.character(cc[peeled])])
+    lab_col <- ifelse(peeled, "white", "grey30")
     ggraph(gcore, layout = "manual", x = sl$x, y = sl$y) +
         geom_edge_link(color = "steelblue", width = 0.7, alpha = 0.3) +
-        geom_node_point(aes(color = fill, alpha = V(gcore)$name %in% keep), size = 12) +
-        geom_node_text(aes(label = name, alpha = V(gcore)$name %in% keep),
-                       size = 5.5, fontface = "bold", color = lab_col) +
-        scale_color_identity() + scale_alpha_manual(values = c(`TRUE` = 1, `FALSE` = 0.55)) +
+        geom_node_point(aes(color = fill), size = 12) +
+        geom_node_text(aes(label = name), size = 5.5, fontface = "bold", color = lab_col) +
+        scale_color_identity() +
         coord_cartesian(clip = "off") +
         theme_graph() + theme(legend.position = "none")
 }
@@ -2841,7 +2845,7 @@ plot_core()
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = LETTERS[1:16])
+plot_core(reveal = 1)
 ```
 :::
 
@@ -2866,7 +2870,7 @@ plot_core(keep = LETTERS[1:16])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = LETTERS[1:11])
+plot_core(reveal = 2)
 ```
 :::
 
@@ -2891,7 +2895,7 @@ plot_core(keep = LETTERS[1:11])
 #| fig-align: "center"
 #| fig-width: 5.2
 #| fig-height: 5.2
-plot_core(keep = LETTERS[1:5])
+plot_core(reveal = 3)
 ```
 :::
 
