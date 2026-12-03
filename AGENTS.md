@@ -75,6 +75,16 @@ Homework authoring, Canvas sync, quizzes, and course glue are owned by `../SOCIO
 6. Deploy `_sites/` to GitHub Pages.
 - **Concurrency guard:** `concurrency: { group: gh-pages-deploy, cancel-in-progress: true }` — the peaceiris deploy pushes `gh-pages` non-forced, so two quick pushes to `main` used to race. Superseded runs show as **"cancelled", not "failure"** — expected.
 
+### 3b. Retiring a Deck (remove it from the *published* site too)
+Moving a deck out of `slides/` (to `scraps/`) stops it being **rebuilt** — CI globs `slides/*.qmd`, and the publish step does `cp -r slides/* _sites/slides/` — but it does **not** remove the already-deployed output. The peaceiris deploy uses `keep_files: true`, which preserves prior `gh-pages` content, so the old deck's URL keeps serving stale HTML indefinitely.
+To actually retire the URL (done 2026-12-03 for `blockmodeling`):
+1. Do **not** check out `gh-pages` in the main working tree (it's a deploy branch, never a working branch). Use a temp worktree: `git worktree add --detach "$PA_SCRATCH_DIR/ghp" origin/gh-pages`, then `cd` in and `git checkout -B <tmp>`. The first checkout is large (5000+ files) but fast.
+2. `git rm -r --ignore-unmatch slides/<deck>.html slides/<deck>.qmd slides/<deck>_files _freeze/slides/<deck>` (the deck HTML is what serves the URL; the `.qmd`/`_files`/`_freeze` copies are deploy inputs/cache, removed for tidiness).
+3. **Check for a same-named textbook chapter.** `35-sna-blockmodeling.*` is the book chapter, a different file — `git rm` patterns must be anchored to `slides/` so the chapter survives. Verify with `git diff --cached --name-only | grep -vE '<your patterns>'` (must be empty).
+4. Commit and `git push origin HEAD:gh-pages` (direct push to the deploy branch; the next CI deploy preserves the deletion via `keep_files` since the deck is no longer in `slides/`).
+5. `git worktree remove --force <path>` when done.
+- Confirm with `git ls-tree -r --name-only origin/gh-pages | grep -c '^slides/<deck>'` (expect 0) and that any same-named chapter still returns files.
+
 ### 4. Slide Deck Size Floor
 **CSS floor** (end of `slides/ucla-theme.css`):
 - `.reveal .math.display { font-size: max(1em, 34px) }` — display math never below the 34px base font.
