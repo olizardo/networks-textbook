@@ -67,6 +67,10 @@ edge_dat <- data.frame(fr, to)
 node_dat <- data.frame(name = union(fr, to))
 gr_dir <- tbl_graph(edges = edge_dat, nodes = node_dat)
 
+# Directed adjacency matrix for the directed-distance worked example
+adj_dir <- as.matrix(as_adjacency_matrix(gr_dir))
+rownames(adj_dir) <- colnames(adj_dir) <- V(gr_dir)$name
+
 # Reusable 15-node undirected graph for structural/automorphic/regular comparison
 adj_15 <- matrix(0, 15, 15)
 adj_15[2, c(1, 3, 4, 5)] <- 1
@@ -87,6 +91,27 @@ adj_15[11, 12:15] <- 1
 adj_15[12:15, 11] <- 1
 gr_base <- graph_from_adjacency_matrix(adj_15, mode = "undirected")
 V(gr_base)$name <- toupper(letters[1:15])
+
+# Reusable 10-node two-island graph for overlap-coefficient comparisons
+set.seed(378)
+gr_sim <- play_islands(n_islands = 2, size_islands = 5, p_within = 0.8, m_between = 2)
+V(gr_sim)$name <- toupper(letters[1:10])
+
+# Citation-style directed graph for out-/in-similarity (bibliographic coupling
+# and co-citation): P1,P2 both cite R1,R2; R1,R2 are co-cited by P1,P2
+gr_cite <- graph_from_data_frame(data.frame(
+  from = c("P1", "P1", "P2", "P2", "P3", "P3", "P4", "P4", "P5"),
+  to   = c("R1", "R2", "R1", "R2", "R1", "R3", "R2", "R3", "R3")),
+  directed = TRUE)
+V(gr_cite)$type <- ifelse(V(gr_cite)$name %in% c("P1", "P2", "P3", "P4", "P5"),
+                          "Paper", "Reference")
+
+# Name-keyed node colours for the CONCOR blocking steps (avoids order-dependence)
+color_by_block <- function(blocks, cols, g = gr_big) {
+  out <- rep("grey70", length(V(g)))
+  for (i in seq_along(blocks)) out[V(g)$name %in% blocks[[i]]] <- cols[i]
+  out
+}
 
 # Shared coordinates for 15-node symmetric layout
 coords_15 <- matrix(0, 15, 2)
@@ -213,70 +238,90 @@ kbl(adj_mat, format = "html", align = "c") %>%
 
 ---
 
-## Euclidean Distance Calculation: $A$ vs. $C$ (Step 1)
+## Euclidean Distance Calculation: $A$ vs. $C$
 
+:::: {.columns}
+
+::: {.column width="55%"}
 ::: {.incremental}
-- Every node's connectivity pattern is a **row of the adjacency matrix**. Write down the vectors for the two nodes:
+- Every node's connectivity pattern is a **row of the adjacency matrix**. Start with the two vectors, then **subtract** one from the other, entry by entry, and **square** each difference:
 :::
 
 ```{r}
 #| echo: false
 a_vec <- c(0, 0, 1, 1, 0, 0)
 c_vec <- c(1, 1, 0, 0, 1, 0)
-step1 <- matrix(c(a_vec, c_vec), nrow = 2, byrow = TRUE)
-rownames(step1) <- c("Vector A", "Vector C")
-kbl(step1, format = "html", align = "c") %>%
-  kable_styling(bootstrap_options = c("striped", "condensed"), font_size = 22)
-```
-
----
-
-## Euclidean Distance Calculation: $A$ vs. $C$ (Step 2)
-
-::: {.incremental}
-- **Subtract** one vector from the other, entry by entry:
-:::
-
-```{r}
-#| echo: false
 diff_vec <- a_vec - c_vec
-step2 <- matrix(c("(0 - 1)", "(0 - 1)", "(1 - 0)", "(1 - 0)", "(0 - 1)", "(0 - 0)"),
-                nrow = 1, byrow = TRUE)
-rownames(step2) <- "A - C"
-kbl(step2, format = "html", align = "c") %>%
-  kable_styling(bootstrap_options = c("striped", "condensed"), font_size = 22)
-```
-
----
-
-## Euclidean Distance Calculation: $A$ vs. $C$ (Step 3)
-
-::: {.incremental}
-- **Square** each difference (the signs disappear):
-:::
-
-```{r}
-#| echo: false
 sq_vec <- diff_vec^2
-step3 <- matrix(as.character(sq_vec), nrow = 1, byrow = TRUE)
-rownames(step3) <- "Squared"
-kbl(step3, format = "html", align = "c") %>%
-  kable_styling(bootstrap_options = c("striped", "condensed"), font_size = 22)
+step1 <- matrix(c(a_vec, c_vec, diff_vec, sq_vec), nrow = 4, byrow = TRUE)
+rownames(step1) <- c("Vector A", "Vector C", "A - C", "(A - C)<sup>2</sup>")
+kbl(step1, format = "html", align = "c", col.names = LETTERS[1:6], escape = FALSE) %>%
+  kable_styling(bootstrap_options = c("striped", "condensed"), font_size = 18) %>%
+  row_spec(3, bold = TRUE, background = "#FDEBD0") %>%
+  row_spec(4, bold = TRUE, background = "#D6EAF8")
 ```
-
----
-
-## Euclidean Distance Calculation: $A$ vs. $C$ (Result)
-
-::: {.incremental}
-- **Add up** the squared differences, then take the **square root**:
 :::
+
+::: {.column width="45%"}
+::: {.incremental}
+- **Add** the squared differences, then take the **square root**:
+:::
+
+<div class="math-dense" style="font-size: 90%;">
 
 $$d^{Euclid}_{A, C} = \sqrt{1 + 1 + 1 + 1 + 1 + 0} = \sqrt{5} \approx 2.24$$
 
+</div>
+
 ::: {.incremental}
-- The nodes are **far apart** in connectivity pattern — consistent with $A$ and $C$ occupying different positions.
+- The nodes are **far apart** in connectivity pattern: $A$ and $C$ occupy different positions.
 :::
+:::
+
+::::
+
+---
+
+## Euclidean Distance Calculation: $A$ vs. $B$
+
+:::: {.columns}
+
+::: {.column width="55%"}
+::: {.incremental}
+- Now compare two nodes we suspect are **structurally equivalent**. Their vectors are identical, so every difference is zero:
+:::
+
+```{r}
+#| echo: false
+b_vec <- c(0, 0, 1, 1, 0, 0)
+diff_ab <- a_vec - b_vec
+sq_ab <- diff_ab^2
+step_ab <- matrix(c(a_vec, b_vec, diff_ab, sq_ab), nrow = 4, byrow = TRUE)
+rownames(step_ab) <- c("Vector A", "Vector B", "A - B", "(A - B)<sup>2</sup>")
+kbl(step_ab, format = "html", align = "c", col.names = LETTERS[1:6], escape = FALSE) %>%
+  kable_styling(bootstrap_options = c("striped", "condensed"), font_size = 18) %>%
+  row_spec(3, bold = TRUE, background = "#FDEBD0") %>%
+  row_spec(4, bold = TRUE, background = "#D6EAF8")
+```
+:::
+
+::: {.column width="45%"}
+::: {.incremental}
+- Every squared difference is zero, so the sum is zero:
+:::
+
+<div class="math-dense" style="font-size: 90%;">
+
+$$d^{Euclid}_{A, B} = \sqrt{0 + 0 + 0 + 0 + 0 + 0} = 0$$
+
+</div>
+
+::: {.incremental}
+- A distance of **exactly zero** is the signature of structural equivalence: $A$ and $B$ send ties to the same others ($\{C, D\}$), so they occupy the **same position**.
+:::
+:::
+
+::::
 
 ---
 
@@ -322,6 +367,54 @@ kbl(S_mat, format = "html", align = "c") %>%
 - The Euclidean distance formula expands to sum both row and column differences:
   - $$d^{Euclidean}_{k,l} = \sqrt{\sum_j (a_{(k)j}-a_{(l)j})^2 + \sum_i (a_{(k)i}-a_{(l)i})^2}$$
 :::
+
+---
+
+## Directed Euclidean Distance: $A$ vs. $C$
+
+:::: {.columns}
+
+::: {.column width="46%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 3.6
+#| fig-height: 3.6
+ggraph(gr_dir, layout = 'tree') +
+  geom_edge_parallel(color = "gray", edge_width = 1.1,
+              arrow = arrow(length = unit(4, 'mm')),
+              end_cap = circle(8, 'mm'),
+              sep = unit(4, 'mm')) +
+  geom_node_point(aes(color = ifelse(name %in% c("A", "C"), "firebrick", "tan2")), size = 14) +
+  geom_node_text(aes(label = name), size = 7, fontface = "bold", color = "white") +
+  scale_color_identity() + theme_graph() + theme(legend.position = "none") +
+  coord_cartesian(clip = "off")
+```
+:::
+
+::: {.column width="54%"}
+::: {.incremental}
+- Compare $A$ and $C$ by their **out-ties (rows)** and **in-ties (columns)**. $A$ sends to four others; $C$ sends to only one:
+:::
+
+```{r}
+#| echo: false
+dir_rows <- rbind(adj_dir["A", ], adj_dir["C", ])
+rownames(dir_rows) <- c("Row A (out)", "Row C (out)")
+dir_cols <- rbind(adj_dir[, "A"], adj_dir[, "C"])
+rownames(dir_cols) <- c("Col A (in)", "Col C (in)")
+kbl(rbind(dir_rows, dir_cols), format = "html", align = "c") %>%
+  kable_styling(bootstrap_options = c("striped", "condensed"), font_size = 13) %>%
+  row_spec(3:4, background = "#D6EAF8")
+```
+
+::: {.incremental}
+- Row differences squared: $1+1+1+1+0+1+0 = 5$. Column differences squared: $1+0+1+1+1+1+1 = 6$.
+- $d^{Euclidean}_{A, C} = \sqrt{5 + 6} = \sqrt{11} \approx 3.32$: $A$ and $C$ play **different roles** (different senders and receivers).
+:::
+:::
+
+::::
 
 ---
 
@@ -375,6 +468,49 @@ ggraph(gr_dir, layout = 'tree') +
 
 ---
 
+## The Shared-Neighbors Matrix
+
+:::: {.columns}
+
+::: {.column width="46%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 4.2
+#| fig-height: 4.2
+ggraph(gr_sim, layout = 'kk') +
+  geom_edge_link(color = "steelblue", edge_width = 1.1) +
+  geom_node_point(size = 12, color = "tan2") +
+  geom_node_text(aes(label = name), size = 6.5, fontface = "bold", color = "white") +
+  theme_graph() + coord_cartesian(clip = "off")
+```
+:::
+
+::: {.column width="54%"}
+::: {.incremental}
+- For every pair of nodes, count the neighbors they have in **common**. This is the matrix $N = A\,A^{\top}$ (with the diagonal set to 0):
+:::
+
+```{r}
+#| echo: false
+adj_sim <- as.matrix(as_adjacency_matrix(gr_sim))
+rownames(adj_sim) <- colnames(adj_sim) <- V(gr_sim)$name
+n_mat <- adj_sim %*% adj_sim
+diag(n_mat) <- "--"
+kbl(n_mat, format = "html", align = "c") %>%
+  column_spec(1, bold = TRUE) %>%
+  kable_styling(bootstrap_options = c("hover", "condensed"), font_size = 13)
+```
+
+::: {.incremental}
+- Cell $n_{ij}$ is the raw overlap; each coefficient below just **rescales** it by the two degrees.
+:::
+:::
+
+::::
+
+---
+
 ## Three Classical Coefficients
 
 ::: {.incremental}
@@ -407,31 +543,11 @@ $$C_{ij} = \frac{n_{ij}}{\sqrt{k_i k_j}}$$
 
 ---
 
-## Comparing Overlap Matrices
-
-```{r}
-#| echo: false
-#| fig-align: "center"
-#| fig-width: 10
-#| fig-height: 4.5
-# Generate an undirected graph deterministically for similarity comparisons
-set.seed(378)
-gr_sim <- play_islands(n_islands = 2, size_islands = 5, p_within = 0.8, m_between = 2)
-V(gr_sim)$name <- toupper(letters[1:10])
-
-# Plot the graph
-p_sim_graph <- ggraph(gr_sim, layout = 'kk') + 
-  geom_edge_link(color = "steelblue", edge_width = 1.25) + 
-  geom_node_point(size = 14, color = "tan2") + 
-  geom_node_text(aes(label = name), size = 7, fontface = "bold", color = "white") +
-  theme_graph()
-p_sim_graph
-```
-
----
-
 ## Overlap Coefficient Matrices: A Worked Example
 
+:::: {.columns}
+
+::: {.column width="58%"}
 ```{r}
 #| echo: false
 #| results: asis
@@ -460,19 +576,40 @@ work <- data.frame(
   Jaccard = round(n_CD / (n_C + n_D - n_CD), 2),
   Dice = round(2 * n_CD / (n_C + n_D), 2),
   Cosine = round(n_CD / sqrt(n_C * n_D), 2))
-kbl(work, format = "html", align = "cccccc",
-    col.names = c("Pair", "Shared $n_{ij}$", "$k_i$", "$k_j$",
+kbl(work, format = "html", align = "cccccc", escape = FALSE,
+    col.names = c("Pair", "Shared <i>n<sub>ij</sub></i>",
+                  "<i>k<sub>i</sub></i>", "<i>k<sub>j</sub></i>",
                   "Jaccard", "Dice", "Cosine")) |>
   kable_styling(bootstrap_options = c("hover", "condensed"), font_size = 22)
 ```
 
-- $C$ and $D$ have $n_{ij} = 2$ common neighbors ($A$ and $B$), with degrees $k_C = 3$ and $k_D = 2$.
+- On the graph at right, $C$ and $D$ have $n_{ij} = 2$ common neighbors ($A$ and $B$), with degrees $k_C = 3$ and $k_D = 2$.
 - Each coefficient normalizes the overlap differently, so the three numbers differ: **0.67**, **0.80**, **0.82**.
+:::
+
+::: {.column width="42%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 4.5
+#| fig-height: 4.5
+ggraph(gr_sim, layout = 'kk') +
+  geom_edge_link(color = "steelblue", edge_width = 1.25) +
+  geom_node_point(size = 14, color = "tan2") +
+  geom_node_text(aes(label = name), size = 7, fontface = "bold", color = "white") +
+  theme_graph() + coord_cartesian(clip = "off")
+```
+:::
+
+::::
 
 ---
 
 ## Jaccard Similarity Matrix
 
+:::: {.columns}
+
+::: {.column width="60%"}
 ```{r}
 #| echo: false
 prep_mat <- function(M) { M <- round(M, 2); diag(M) <- "--"; M[lower.tri(M)] <- "--"; M }
@@ -482,30 +619,68 @@ kbl(J_sim, format = "html", align = "c") %>%
   kable_styling(bootstrap_options = c("hover", "condensed", "responsive"), font_size = 14)
 ```
 
-- $J_{ij} = \dfrac{n_{ij}}{k_i + k_j - n_{ij}}$: shared neighbors over the **union** of the two neighborhoods.
-- $C$ and $D$: $\dfrac{2}{3 + 2 - 2} = 0.67$.
+- $J_{ij} = \dfrac{n_{ij}}{k_i + k_j - n_{ij}}$: shared neighbors over the **union** of the two neighborhoods; $C$ and $D$: $\dfrac{2}{3 + 2 - 2} = 0.67$.
 - Cells of **1.00** mark structurally equivalent pairs; **0.00** marks pairs sharing no friends.
+:::
+
+::: {.column width="40%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 3.5
+#| fig-height: 3.5
+ggraph(gr_sim, layout = 'kk') +
+  geom_edge_link(color = "steelblue", edge_width = 1) +
+  geom_node_point(size = 11, color = "tan2") +
+  geom_node_text(aes(label = name), size = 6, fontface = "bold", color = "white") +
+  theme_graph() + coord_cartesian(clip = "off")
+```
+:::
+
+::::
 
 ---
 
 ## Dice Similarity Matrix
 
+:::: {.columns}
+
+::: {.column width="62%"}
 ```{r}
 #| echo: false
 D_sim <- prep_mat(overlap_coef(adj_sim, "dice"))
 kbl(D_sim, format = "html", align = "c") %>%
   column_spec(1, bold = TRUE) %>%
-  kable_styling(bootstrap_options = c("hover", "condensed", "responsive"), font_size = 14)
+  kable_styling(bootstrap_options = c("hover", "condensed", "responsive"), font_size = 13)
 ```
+:::
 
-- $D_{ij} = \dfrac{2 n_{ij}}{k_i + k_j}$: shared neighbors over the **average** of the two degrees.
-- $C$ and $D$: $\dfrac{2(2)}{3 + 2} = 0.80$.
-- Dice is always **at least as large as** Jaccard, with equality only when $k_i = k_j$.
+::: {.column width="38%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 3.5
+#| fig-height: 3.5
+ggraph(gr_sim, layout = 'kk') +
+  geom_edge_link(color = "steelblue", edge_width = 1) +
+  geom_node_point(size = 11, color = "tan2") +
+  geom_node_text(aes(label = name), size = 6, fontface = "bold", color = "white") +
+  theme_graph() + coord_cartesian(clip = "off")
+```
+:::
+
+::::
+
+- $D_{ij} = \dfrac{2 n_{ij}}{k_i + k_j}$: shared neighbors over the **average** of the degrees; $C$ and $D$: $\dfrac{2(2)}{3 + 2} = 0.80$.
+- Dice is always **at least as large as** Jaccard (equal only when $k_i = k_j$).
 
 ---
 
 ## Cosine Similarity Matrix Example
 
+:::: {.columns}
+
+::: {.column width="62%"}
 ```{r}
 #| echo: false
 C_sim <- round(cosine(adj_sim), 2)
@@ -518,9 +693,26 @@ kbl(C_sim, format = "html", align = "c") %>%
   column_spec(1, bold = TRUE) %>%
   kable_styling(bootstrap_options = c("hover", "condensed", "responsive"), font_size = 12)
 ```
+:::
 
-- $C_{ij} = \dfrac{n_{ij}}{\sqrt{k_i k_j}}$; for $C$ and $D$ (2 shared friends, degrees 3 and 2): $0.82$.
-- $C_{ij} = 1.00$ marks structurally equivalent pairs; $0.00$ marks pairs sharing no friends.
+::: {.column width="38%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 3.5
+#| fig-height: 3.5
+ggraph(gr_sim, layout = 'kk') +
+  geom_edge_link(color = "steelblue", edge_width = 1) +
+  geom_node_point(size = 11, color = "tan2") +
+  geom_node_text(aes(label = name), size = 6, fontface = "bold", color = "white") +
+  theme_graph() + coord_cartesian(clip = "off")
+```
+:::
+
+::::
+
+- $C_{ij} = \dfrac{n_{ij}}{\sqrt{k_i k_j}}$; for $C$ and $D$ ($n_{ij} = 2$, $k_C = 3$, $k_D = 2$): $\dfrac{2}{\sqrt{3 \cdot 2}} = \dfrac{2}{\sqrt{6}} \approx 0.82$.
+- $C_{ij} = 1.00$ marks structurally equivalent pairs; $0.00$ no shared friends.
 
 ---
 
@@ -538,6 +730,41 @@ kbl(C_sim, format = "html", align = "c") %>%
     - The frequency with which two papers are cited together by subsequent papers.
     - Measures how much the scientific community associates their ideas.
 :::
+
+---
+
+## Directed Overlap: A Citation Example
+
+:::: {.columns}
+
+::: {.column width="48%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 4.6
+#| fig-height: 4.6
+ggraph(gr_cite, layout = 'kk') +
+  geom_edge_link(arrow = arrow(length = unit(3, 'mm'), type = 'closed'),
+                 end_cap = circle(6, 'mm'), color = 'steelblue', width = 1) +
+  geom_node_point(aes(color = type), size = 13) +
+  geom_node_text(aes(label = name), size = 5, fontface = "bold", color = "white") +
+  scale_color_manual(values = c(Paper = "firebrick", Reference = "tan2")) +
+  theme_graph() + coord_cartesian(clip = "off") +
+  theme(legend.position = "bottom", legend.title = element_blank())
+```
+:::
+
+::: {.column width="52%"}
+::: {.incremental}
+- $P_1$ and $P_2$ both cite the same references $\{R_1, R_2\}$: they share **out-neighbors**.
+  - This is **bibliographic coupling**: $n^{out}_{P_1,P_2} = 2$ over degrees $k^{out} = 2, 2$, so cosine out-similarity $= 1.0$.
+- $R_1$ and $R_2$ are both cited by $\{P_1, P_2\}$: they share **in-neighbors**.
+  - This is **co-citation**: $n^{in}_{R_1,R_2} = 2$ over degrees $k^{in} = 3, 3$, so cosine in-similarity $= 0.67$.
+- Out-similarity reads *senders*; in-similarity reads *receivers*.
+:::
+:::
+
+::::
 
 ---
 
@@ -706,7 +933,7 @@ ggraph(gr_base, layout = coords_15) +
   geom_edge_link(color = "steelblue", alpha = 0.5, edge_width = 1.0) +
   geom_node_point(aes(color = regular), size = 12) +
   geom_node_text(aes(label = name), size = 6, fontface = "bold", color = "white") +
-  scale_color_brewer(palette = "Set3") +
+  scale_color_brewer(palette = "Set1") +
   theme_graph() + theme(legend.position = "none") + coord_cartesian(clip = "off")
 ```
 :::
@@ -933,27 +1160,40 @@ ggraph(gr_big, layout = 'kk') +
 
 ## Step 1: First Split (Two Giant Blocks)
 
-- Running CONCOR on the whole 22-node network (ten iterations until every entry hits exactly $\pm 1$) splits it into two massive blocks:
-  - **Block 1**: $\{A, B, C, E, F, G, H, I, T, U, V\}$ (Colored Red)
-  - **Block 2**: $\{D, J, K, L, M, N, O, P, Q, R, S\}$ (Colored Blue)
+:::: {.columns}
 
+::: {.column width="50%"}
+- Running CONCOR on the whole 22-node network (ten iterations until every entry hits exactly $\pm 1$) splits it into two massive blocks:
+  - **Block 1** (red): $\{A, B, C, E, F, G, H, I, T, U, V\}$
+  - **Block 2** (blue): $\{D, J, K, L, M, N, O, P, Q, R, S\}$
+:::
+
+::: {.column width="50%"}
 ```{r}
 #| echo: false
 #| fig-align: "center"
-#| fig-width: 10
-#| fig-height: 4.8
-node_color_split1 <- c(rep("firebrick",3), "darkblue", "firebrick", rep("firebrick", 4), rep("darkblue", 10), "firebrick", rep("firebrick", 2))
-ggraph(gr_big, layout = 'kk') + 
-  geom_edge_link(color = "steelblue", alpha = 0.5, edge_width = 1.0) + 
-  geom_node_point(color = node_color_split1, size = 12) +
-  geom_node_text(aes(label = name), size = 6, fontface = "bold", color = "white") +
+#| fig-width: 5
+#| fig-height: 5
+ggraph(gr_big, layout = 'kk') +
+  geom_edge_link(color = "grey80", alpha = 0.5, edge_width = 0.8) +
+  geom_node_point(color = color_by_block(
+    list(c("A","B","C","E","F","G","H","I","T","U","V"),
+         c("D","J","K","L","M","N","O","P","Q","R","S")),
+    c("firebrick", "darkblue")), size = 13) +
+  geom_node_text(aes(label = name), size = 6.5, fontface = "bold", color = "white") +
   theme_graph() + coord_cartesian(clip = "off")
 ```
+:::
+
+::::
 
 ---
 
 ## Step 2: Going Deeper (Block 1)
 
+:::: {.columns}
+
+::: {.column width="50%"}
 ::: {.incremental}
 - Running CONCOR on Block 1's submatrix splits it into two sub-blocks:
   - **Block 1a** (A's peripheral leaves): $\{E, F, G, H, I\}$
@@ -961,17 +1201,60 @@ ggraph(gr_big, layout = 'kk') +
 - Block 1b splits again into $\{U, V\}$ (the pendant pair) and $\{A, B, C, T\}$
 - One final split separates $\{A, T\}$ from $\{B, C\}$
 :::
+:::
+
+::: {.column width="50%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 5
+#| fig-height: 5
+blocks2 <- list(c("E","F","G","H","I"), c("A","B","C","T","U","V"),
+                c("D","J","K","L","M","N","O","P","Q","R","S"))
+ggraph(gr_big, layout = 'kk') +
+  geom_edge_link(color = "grey80", alpha = 0.5, edge_width = 0.8) +
+  geom_node_point(color = color_by_block(blocks2,
+    c("firebrick", "darkblue", "grey70")), size = 13) +
+  geom_node_text(aes(label = name), size = 6.5, fontface = "bold", color = "white") +
+  theme_graph() + coord_cartesian(clip = "off")
+```
+:::
+
+::::
 
 ---
 
 ## Step 3: Going Deeper (Block 2)
 
+:::: {.columns}
+
+::: {.column width="50%"}
 ::: {.incremental}
 - Running CONCOR on Block 2's submatrix splits it into **three** sub-blocks:
   - **Block 2a** (B's peripheral leaves): $\{J, K, L, M, N\}$
   - **Block 2b** (C's peripheral leaves): $\{O, P, Q, R, S\}$
   - **Block 2c** (the central bridge): $\{D\}$ — only structurally similar to itself ($d^{corr} = 0$), so it occupies a block entirely by itself!
 :::
+:::
+
+::: {.column width="50%"}
+```{r}
+#| echo: false
+#| fig-align: "center"
+#| fig-width: 5
+#| fig-height: 5
+blocks3 <- list(c("J","K","L","M","N"), c("O","P","Q","R","S"), c("D"),
+                c("A","B","C","E","F","G","H","I","T","U","V"))
+ggraph(gr_big, layout = 'kk') +
+  geom_edge_link(color = "grey80", alpha = 0.5, edge_width = 0.8) +
+  geom_node_point(color = color_by_block(blocks3,
+    c("darkgreen", "#CC79A7", "purple", "grey70")), size = 13) +
+  geom_node_text(aes(label = name), size = 6.5, fontface = "bold", color = "white") +
+  theme_graph() + coord_cartesian(clip = "off")
+```
+:::
+
+::::
 
 ---
 
@@ -984,7 +1267,14 @@ ggraph(gr_big, layout = 'kk') +
 #| fig-align: "center"
 #| fig-width: 10
 #| fig-height: 5.5
-node_color_final <- c("firebrick", rep("darkblue", 2), "purple", rep("tan1", 5), rep("darkgreen", 5), rep("#CC79A7", 5), "firebrick", rep("#56B4E9", 2))
+blocks_final <- list(
+  c("A", "T"), c("B", "C"), c("D"), c("E", "F", "G", "H", "I"),
+  c("J", "K", "L", "M", "N"), c("O", "P", "Q", "R", "S"), c("U", "V"))
+cols_final <- c("firebrick", "darkblue", "purple", "tan1", "darkgreen",
+                "#CC79A7", "#56B4E9")
+node_color_final <- rep(NA_character_, length(V(gr_big)))
+for (i in seq_along(blocks_final))
+  node_color_final[V(gr_big)$name %in% blocks_final[[i]]] <- cols_final[i]
 ggraph(gr_big, layout = 'kk') + 
   geom_edge_link(color = "steelblue", alpha = 0.5, edge_width = 1.0) + 
   geom_node_point(color = node_color_final, size = 14) +
