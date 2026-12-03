@@ -46,12 +46,17 @@ corr.dist <- function(x) {
   return(r.c)
 }
 
-# Big 22-node network for CONCOR demonstration
+# Big 22-node network for CONCOR demonstration.
+# Node ids 1..22 map to letters A..V; edges below use those ids, and the
+# node table names them explicitly so edge endpoints resolve by id, not by
+# the order nodes happen to appear in the edge list.
 fr_big <- c(rep(1, 5), rep(2, 5), rep(3, 5), rep(4, 3), rep(20, 3))
 to_big <- c(5:9, 10:14, 15:19, 1:3, 5, 21, 22)
-gr_big <- tbl_graph(edges = data.frame(fr = fr_big, to = to_big),
-                    nodes = data.frame(name = toupper(letters[union(fr_big, to_big)])),
-                    directed = FALSE)
+gr_big <- tbl_graph(
+    edges = data.frame(from = toupper(letters[fr_big]),
+                       to   = toupper(letters[to_big])),
+    nodes = data.frame(name = toupper(letters[1:22])),
+    directed = FALSE)
 gr_big <- as_tbl_graph(simplify(gr_big))
 
 # Reusable 6-node undirected graph for structural equivalence
@@ -672,7 +677,7 @@ ggraph(gr_sim, layout = 'kk') +
 ::::
 
 - $D_{ij} = \dfrac{2 n_{ij}}{k_i + k_j}$: shared neighbors over the **average** of the degrees; $C$ and $D$: $\dfrac{2(2)}{3 + 2} = 0.80$.
-- Dice is always **at least as large as** Jaccard (equal only when $k_i = k_j$).
+- Dice is always **at least as large as** Jaccard (equal only when the two nodes have identical neighbor sets).
 
 ---
 
@@ -1195,7 +1200,7 @@ ggraph(gr_big, layout = 'kk') +
 
 ::: {.column width="50%"}
 ::: {.incremental}
-- Running CONCOR on Block 1's submatrix splits it into two sub-blocks:
+- Running CONCOR on Block 1's submatrix splits it recursively:
   - **Block 1a** (A's peripheral leaves): $\{E, F, G, H, I\}$
   - **Block 1b** (hubs and satellites): $\{A, B, C, T, U, V\}$
 - Block 1b splits again into $\{U, V\}$ (the pendant pair) and $\{A, B, C, T\}$
@@ -1209,12 +1214,14 @@ ggraph(gr_big, layout = 'kk') +
 #| fig-align: "center"
 #| fig-width: 5
 #| fig-height: 5
-blocks2 <- list(c("E","F","G","H","I"), c("A","B","C","T","U","V"),
+# Block 1's full recursion, shown in one figure: A's leaves {E..I}, the
+# pendant pair {U,V}, and the {A,T} / {B,C} split of the hub remainder.
+blocks2 <- list(c("E","F","G","H","I"), c("U","V"), c("A","T"), c("B","C"),
                 c("D","J","K","L","M","N","O","P","Q","R","S"))
 ggraph(gr_big, layout = 'kk') +
   geom_edge_link(color = "grey80", alpha = 0.5, edge_width = 0.8) +
   geom_node_point(color = color_by_block(blocks2,
-    c("firebrick", "darkblue", "grey70")), size = 13) +
+    c("firebrick", "#56B4E9", "darkgreen", "purple", "grey70")), size = 13) +
   geom_node_text(aes(label = name), size = 6.5, fontface = "bold", color = "white") +
   theme_graph() + coord_cartesian(clip = "off")
 ```
@@ -1233,7 +1240,7 @@ ggraph(gr_big, layout = 'kk') +
 - Running CONCOR on Block 2's submatrix splits it into **three** sub-blocks:
   - **Block 2a** (B's peripheral leaves): $\{J, K, L, M, N\}$
   - **Block 2b** (C's peripheral leaves): $\{O, P, Q, R, S\}$
-  - **Block 2c** (the central bridge): $\{D\}$ — only structurally similar to itself ($d^{corr} = 0$), so it occupies a block entirely by itself!
+  - **Block 2c** (the central bridge): $\{D\}$ — $D$'s profile correlates perfectly only with itself (correlation $1.00$), so it occupies a block entirely by itself!
 :::
 :::
 

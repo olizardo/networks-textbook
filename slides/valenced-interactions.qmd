@@ -651,9 +651,9 @@ kable_styling(knitr::kable(pos_tbl, booktabs = TRUE, align = "cccc"), font_size 
 # between tiers, deference arcs (C,D -> A) and dominance arcs (A -> C,D) on
 # separate layers so the up and down directions never overlap
 edges <- data.frame(
-  from = c("A", "A", "B", "B", "C", "C", "D", "D", "C", "D", "A", "A"),
-  to   = c("B", "B", "A", "A", "D", "D", "C", "C", "A", "A", "C", "D"),
-  type = c(rep("Solidarity", 8), rep("Deference", 2), rep("Dominance", 2))
+  from = c("A", "B", "C", "D", "C", "D", "A", "A"),
+  to   = c("B", "A", "D", "C", "A", "A", "C", "D"),
+  type = c(rep("Solidarity", 4), rep("Deference", 2), rep("Dominance", 2))
 )
 g <- graph_from_data_frame(edges, directed = TRUE)
 lay <- rbind(c(-1.4, 1.4), c(1.4, 1.4), c(-1.4, -1.4), c(1.4, -1.4))
@@ -982,14 +982,13 @@ ggraph(g7, layout = "manual", x = x, y = y) +
 ```{r}
 #| fig.width: 5.6
 #| fig.height: 4.6
-# Time 1: single-edge triad (A dominates B; C observes)
+# Time 1: single-edge triad (A dominates B; C observes, no outcome yet)
 nodes_i <- data.frame(name = c("A", "B", "C"),
                       x = c(0, -1, 1), y = c(1.2, -0.8, -0.8))
 edges_i <- data.frame(
-  from = c("A", "A", "C"),
-  to   = c("B", "C", "B"),
-  type = c("A beats B (observed)", "A beats C (bystander)",
-           "C beats B (bystander)")
+  from = c("A"),
+  to   = c("B"),
+  type = c("A beats B (observed)")
 )
 g_i <- graph_from_data_frame(edges_i, directed = TRUE, vertices = nodes_i)
 ggraph(g_i, layout = "manual", x = x, y = y) +
@@ -999,12 +998,8 @@ ggraph(g_i, layout = "manual", x = x, y = y) +
                  width = 1.6) +
   geom_node_point(size = 17, fill = "#ecf0f1", color = "#2c3e50", shape = 21, stroke = 1.5) +
   geom_node_text(aes(label = name), fontface = "bold", size = 7, color = "#2c3e50") +
-  scale_edge_color_manual(values = c("A beats B (observed)" = "#2c3e50",
-                                     "A beats C (bystander)" = "forestgreen",
-                                     "C beats B (bystander)" = "firebrick")) +
-  scale_edge_linetype_manual(values = c("A beats B (observed)" = "solid",
-                                        "A beats C (bystander)" = "dashed",
-                                        "C beats B (bystander)" = "33")) +
+  scale_edge_color_manual(values = c("A beats B (observed)" = "#2c3e50")) +
+  scale_edge_linetype_manual(values = c("A beats B (observed)" = "solid")) +
   coord_fixed(xlim = c(-1.6, 1.6), ylim = c(-1.4, 1.7), clip = "off") +
   theme_slides() +
   theme(legend.position = "bottom", legend.title = element_blank(),
@@ -1137,11 +1132,13 @@ kable_styling(knitr::kable(cmp_tbl, booktabs = TRUE, align = "llll"), font_size 
 # Showing the three phases of growth side-by-side using patchwork
 lay_sub <- matrix(c(0, 1, -0.86, -0.5, 0.86, -0.5), ncol = 2, byrow = TRUE)
 
-# Phase 1: Karma Reciprocity
-g_k <- graph_from_data_frame(data.frame(from = c("A", "B"), to = c("B", "A"), sign = c("+", "+")), directed = TRUE)
-p_k <- ggraph(g_k, layout = matrix(c(-1, 0, 1, 0), ncol = 2, byrow = TRUE)) +
-  geom_edge_parallel(aes(color = sign), width = 1.5, arrow = arrow(length = unit(2.5, "mm"), type = "closed"), sep = unit(3, "mm"),
-                     end_cap = circle(8, "mm"), start_cap = circle(8, "mm")) +
+# Phase 1: Karma Reciprocity — A sends (+) to B and receives (+) from C.
+# Different alters on each side, so there is NO direct dyadic reciprocity
+# (consistent with the deck's karma figures).
+g_k <- graph_from_data_frame(data.frame(from = c("A", "C"), to = c("B", "A"), sign = c("+", "+")), directed = TRUE)
+p_k <- ggraph(g_k, layout = matrix(c(0, 0, 1, 0.9, -1, -0.9), ncol = 2, byrow = TRUE)) +
+  geom_edge_link(aes(color = sign), width = 1.5, arrow = arrow(length = unit(2.5, "mm"), type = "closed"),
+                 end_cap = circle(8, "mm"), start_cap = circle(8, "mm")) +
   geom_node_point(size = 12, fill = "#ecf0f1", color = "#2c3e50", shape = 21, stroke = 1.2) +
   scale_edge_color_manual(values = c("+" = "forestgreen")) +
   coord_fixed(xlim = c(-1.5, 1.5), ylim = c(-1, 1), clip = "off") +
@@ -1160,8 +1157,9 @@ p_st <- ggraph(g_st, layout = lay_sub) +
   coord_fixed(xlim = c(-1.3, 1.3), ylim = c(-0.9, 1.4), clip = "off") +
   theme_slides() + theme(legend.position = "none", plot.title = element_text(size = 11)) + ggtitle("Phase 2: Status")
 
-# Phase 3: Solidarity Classes
-g_sol <- graph_from_data_frame(data.frame(from = c("B", "C", "C", "B"), to = c("C", "B", "A", "A"), sign = c("+", "+", "-", "-")), directed = TRUE)
+# Phase 3: Solidarity — the Phase-2 deference to A is retained, and the two
+# same-position actors (B and C) now bond (+). No unexplained sign flip.
+g_sol <- graph_from_data_frame(data.frame(from = c("B", "C", "B", "C"), to = c("A", "A", "C", "B"), sign = c("+", "+", "+", "+")), directed = TRUE)
 p_sol <- ggraph(g_sol, layout = lay_sub) +
   geom_edge_parallel(aes(color = sign, linetype = sign), width = 1.5, arrow = arrow(length = unit(2.5, "mm"), type = "closed"), sep = unit(3, "mm"),
                      end_cap = circle(8, "mm"), start_cap = circle(8, "mm")) +
