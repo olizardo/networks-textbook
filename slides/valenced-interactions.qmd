@@ -132,7 +132,7 @@ mk_karma <- function(focal, out, inn, sign, edge_col, node_fill, node_col, ttl, 
   lt <- ifelse(sign[1] == "+", "solid", "33")
   ggraph(g, layout = lay) +
     geom_edge_link(aes(color = sign, linetype = sign), width = 2.2,
-                   arrow = arrow(length = unit(2.8, "mm"), type = "closed"),
+                   arrow = arrow(length = unit(3.5, "mm"), type = "closed"),
                    end_cap = circle(6, "mm"), start_cap = circle(6, "mm")) +
     geom_node_point(size = 13, fill = node_fill, color = node_col, shape = 21, stroke = 1.5) +
     geom_node_text(aes(label = name), fontface = "bold", size = 5.5, color = "#2c3e50") +
@@ -239,7 +239,7 @@ mk_cycle <- function(focal, out, inn, negative, ttl) {
   ecol <- if (negative) "#e74c3c" else "#2ecc71"
   ggraph(g, layout = lay) +
     geom_edge_link(color = ecol, linetype = if (negative) "33" else "solid",
-                   width = 2, arrow = arrow(length = unit(2.8, "mm"), type = "closed"),
+                   width = 2, arrow = arrow(length = unit(3.5, "mm"), type = "closed"),
                    end_cap = circle(6, "mm"), start_cap = circle(6, "mm")) +
     geom_node_point(size = 14, fill = fill, color = border, shape = 21, stroke = 1.5) +
     geom_node_text(aes(label = name), fontface = "bold", size = 6, color = "#2c3e50") +
@@ -510,7 +510,7 @@ solid_panel <- function(edges, lay, fill_map, ttl, new_edge = FALSE) {
   lm <- do.call(rbind, lay[V(g)$name]); rownames(lm) <- V(g)$name
   ggraph(g, layout = lm) +
     geom_edge_link(aes(color = sign, linetype = sign), width = 2.2,
-                   arrow = arrow(length = unit(2.8, "mm"), type = "closed"),
+                   arrow = arrow(length = unit(3.5, "mm"), type = "closed"),
                    end_cap = circle(7, "mm"), start_cap = circle(7, "mm"),
                    data = function(l) { e <- get_edges()(l); e[e$new != "new", ] }) +
     geom_edge_link(aes(color = new), width = 3.2,
@@ -937,10 +937,10 @@ edges7 <- data.frame(
 g7 <- graph_from_data_frame(edges7, directed = TRUE, vertices = nodes7)
 ggraph(g7, layout = "manual", x = x, y = y) +
   geom_edge_link(arrow = arrow(length = unit(4, "mm"), type = "closed"),
-                 start_cap = circle(5, "mm"),
-                 end_cap = circle(5, "mm"),
+                 start_cap = circle(6, "mm"),
+                 end_cap = circle(6, "mm"),
                  width = 1.1, color = "steelblue") +
-  geom_node_point(size = 9, color = "darkorange") +
+  geom_node_point(size = 11, color = "darkorange") +
   geom_node_text(aes(label = name), color = "#2c3e50",
                  fontface = "bold", size = 5.5) +
   facet_nodes(~ triad, scales = "fixed", ncol = 4) +
@@ -1137,7 +1137,7 @@ lay_sub <- matrix(c(0, 1, -0.86, -0.5, 0.86, -0.5), ncol = 2, byrow = TRUE)
 # (consistent with the deck's karma figures).
 g_k <- graph_from_data_frame(data.frame(from = c("A", "C"), to = c("B", "A"), sign = c("+", "+")), directed = TRUE)
 p_k <- ggraph(g_k, layout = matrix(c(0, 0, 1, 0.9, -1, -0.9), ncol = 2, byrow = TRUE)) +
-  geom_edge_link(aes(color = sign), width = 1.5, arrow = arrow(length = unit(2.5, "mm"), type = "closed"),
+  geom_edge_link(aes(color = sign), width = 1.5, arrow = arrow(length = unit(3.5, "mm"), type = "closed"),
                  end_cap = circle(8, "mm"), start_cap = circle(8, "mm")) +
   geom_node_point(size = 12, fill = "#ecf0f1", color = "#2c3e50", shape = 21, stroke = 1.2) +
   scale_edge_color_manual(values = c("+" = "forestgreen")) +
@@ -1149,7 +1149,7 @@ p_k <- ggraph(g_k, layout = matrix(c(0, 0, 1, 0.9, -1, -0.9), ncol = 2, byrow = 
 # Phase 2: Status Hierarchy
 g_st <- graph_from_data_frame(data.frame(from = c("B", "C"), to = c("A", "A"), sign = c("+", "+")), directed = TRUE)
 p_st <- ggraph(g_st, layout = lay_sub) +
-  geom_edge_link(aes(color = sign), width = 1.5, arrow = arrow(length = unit(2.5, "mm"), type = "closed"),
+  geom_edge_link(aes(color = sign), width = 1.5, arrow = arrow(length = unit(3.5, "mm"), type = "closed"),
                  end_cap = circle(8, "mm"), start_cap = circle(8, "mm")) +
   geom_node_point(aes(fill = name == "A"), size = 12, color = "#2c3e50", shape = 21, stroke = 1.2) +
   scale_edge_color_manual(values = c("+" = "forestgreen")) +
@@ -1161,7 +1161,7 @@ p_st <- ggraph(g_st, layout = lay_sub) +
 # same-position actors (B and C) now bond (+). No unexplained sign flip.
 g_sol <- graph_from_data_frame(data.frame(from = c("B", "C", "B", "C"), to = c("A", "A", "C", "B"), sign = c("+", "+", "+", "+")), directed = TRUE)
 p_sol <- ggraph(g_sol, layout = lay_sub) +
-  geom_edge_parallel(aes(color = sign, linetype = sign), width = 1.5, arrow = arrow(length = unit(2.5, "mm"), type = "closed"), sep = unit(3, "mm"),
+  geom_edge_parallel(aes(color = sign, linetype = sign), width = 1.5, arrow = arrow(length = unit(3.5, "mm"), type = "closed"), sep = unit(3, "mm"),
                      end_cap = circle(8, "mm"), start_cap = circle(8, "mm")) +
   geom_node_point(aes(fill = name == "A"), size = 12, color = "#2c3e50", shape = 21, stroke = 1.2) +
   scale_edge_color_manual(values = c("+" = "forestgreen", "-" = "firebrick")) +

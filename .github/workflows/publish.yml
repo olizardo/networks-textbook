@@ -162,17 +162,64 @@ jobs:
         # not downscaled below 75%). Currently non-blocking: pre-existing
         # figure violations are being worked down. To enforce on every
         # deploy, set continue-on-error to false.
+        #
+        # Build the file list with a herestring, NOT a `echo "$FILES" | while`
+        # pipeline: a pipeline runs the loop in a subshell, so AUDIT_FILES set
+        # inside it never reaches the outer shell, and the script (invoked with
+        # no arguments) silently falls back to globbing ALL rendered decks.
         continue-on-error: true
         run: |
           FILES="${{ steps.changed-slides.outputs.files }}"
-          if [ -n "$FILES" ]; then
-            echo "$FILES" | while IFS= read -r f; do
-              [ -n "$f" ] && AUDIT_FILES="$AUDIT_FILES $f"
-            done
-            python audit_slide_sizes.py --no-render $AUDIT_FILES
-          else
+          if [ -z "$FILES" ]; then
             echo "No changed slide decks to audit."
+            exit 0
           fi
+          AUDIT_FILES=""
+          while IFS= read -r f; do
+            [ -n "$f" ] && AUDIT_FILES="$AUDIT_FILES $f"
+          done <<< "$FILES"
+          if [ -z "$AUDIT_FILES" ]; then
+            echo "No changed slide decks to audit."
+            exit 0
+          fi
+          python audit_slide_sizes.py --no-render $AUDIT_FILES
+
+      - name: Audit horizontal spill and pipe-table clipping
+        # check_horizontal.py measures what check_overflow.py cannot: content
+        # drawn past the slide's right edge (spill) and content hidden behind
+        # a horizontal scrollbar (clipped pipe tables / scroll_box wrappers).
+        # Exit 1 = a real violation -> fail the deploy (the deck set currently
+        # reports zero, so any hit is a regression). Exit 2 = could not
+        # measure (no browser / nothing resolved) -> warn only, so an
+        # environment problem never blocks the deploy. The checker never
+        # renders (it resolves .qmd -> .html and skips missing ones), so it
+        # sees the same freshly rendered HTML the size audit does.
+        run: |
+          FILES="${{ steps.changed-slides.outputs.files }}"
+          if [ -z "$FILES" ]; then
+            echo "No changed slide decks to check."
+            exit 0
+          fi
+          HORIZ_FILES=""
+          while IFS= read -r f; do
+            [ -n "$f" ] && HORIZ_FILES="$HORIZ_FILES $f"
+          done <<< "$FILES"
+          if [ -z "$HORIZ_FILES" ]; then
+            echo "No changed slide decks to check."
+            exit 0
+          fi
+          set +e
+          python check_horizontal.py $HORIZ_FILES
+          rc=$?
+          set -e
+          if [ "$rc" -eq 1 ]; then
+            echo "::error::Horizontal spill or pipe-table clipping found."
+            exit 1
+          elif [ "$rc" -eq 2 ]; then
+            echo "::warning::check_horizontal.py could not measure any deck; skipping."
+            exit 0
+          fi
+          exit 0
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
